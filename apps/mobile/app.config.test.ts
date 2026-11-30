@@ -6,7 +6,12 @@ import assetLinks from "../web/public/.well-known/assetlinks.json";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
+  loadRepoEnv: () => ({
+    APP_VARIANT: process.env.APP_VARIANT,
+    T3CODE_ANDROID_PACKAGE: process.env.T3CODE_ANDROID_PACKAGE,
+    T3CODE_APP_SCHEME: process.env.T3CODE_APP_SCHEME,
+    T3CODE_APP_NAME: process.env.T3CODE_APP_NAME,
+  }),
 }));
 
 afterEach(() => {
@@ -44,4 +49,21 @@ it.each([
     { scheme: "https", host, pathPrefix: "/threads/" },
   ]);
   expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
+});
+
+it("lets a fork install beside the official app by overriding the Android package", async () => {
+  vi.stubEnv("T3CODE_ANDROID_PACKAGE", "com.example.t3codefork");
+  vi.stubEnv("T3CODE_APP_SCHEME", "t3code-fork");
+  vi.stubEnv("T3CODE_APP_NAME", "T3 Code Fork");
+  const config = await loadConfig("preview");
+  expect(config.android?.package).toBe("com.example.t3codefork");
+  expect(config.scheme).toBe("t3code-fork");
+  expect(config.name).toBe("T3 Code Fork");
+  // iOS identifiers stay on the variant so the override only affects Android.
+  expect(config.ios?.bundleIdentifier).toBe("com.t3tools.t3code.preview");
+});
+
+it("rejects a malformed Android package override", async () => {
+  vi.stubEnv("T3CODE_ANDROID_PACKAGE", "not a package");
+  await expect(loadConfig("preview")).rejects.toThrow("T3CODE_ANDROID_PACKAGE must be");
 });

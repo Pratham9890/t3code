@@ -117,7 +117,34 @@ function resolveAppVariant(value: string | undefined): AppVariant {
   }
 }
 
-const variant = VARIANT_CONFIG[APP_VARIANT];
+// Fork builds: install beside the official app by overriding the Android package (and, optionally,
+// the display name and URL scheme). Unset values keep the selected variant's identifiers.
+const ANDROID_PACKAGE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
+const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*$/;
+const androidPackageOverride = repoEnv.T3CODE_ANDROID_PACKAGE?.trim() || undefined;
+const schemeOverride = repoEnv.T3CODE_APP_SCHEME?.trim() || undefined;
+const appNameOverride = repoEnv.T3CODE_APP_NAME?.trim() || undefined;
+
+if (androidPackageOverride && !ANDROID_PACKAGE_PATTERN.test(androidPackageOverride)) {
+  throw new Error("T3CODE_ANDROID_PACKAGE must be a package name such as com.example.t3code.");
+}
+if (schemeOverride && !SCHEME_PATTERN.test(schemeOverride)) {
+  throw new Error("T3CODE_APP_SCHEME must be a URL scheme such as t3code-fork.");
+}
+
+const androidVersionCode = repoEnv.T3CODE_ANDROID_VERSION_CODE
+  ? Number.parseInt(repoEnv.T3CODE_ANDROID_VERSION_CODE, 10)
+  : undefined;
+if (androidVersionCode !== undefined && !(androidVersionCode >= 1)) {
+  throw new Error("T3CODE_ANDROID_VERSION_CODE must be a positive integer.");
+}
+
+const variant = {
+  ...VARIANT_CONFIG[APP_VARIANT],
+  ...(androidPackageOverride ? { androidPackage: androidPackageOverride } : {}),
+  ...(schemeOverride ? { scheme: schemeOverride } : {}),
+  ...(appNameOverride ? { appName: appNameOverride } : {}),
+};
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
 const HOSTED_APP_HOST = "app.t3.codes";
 const iosBundleIdentifier = isIosPersonalTeamBuild
@@ -306,6 +333,8 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.appIcon,
     package: variant.androidPackage,
+    // Sideloaded fork builds raise this on every build so each APK installs over the last.
+    ...(androidVersionCode ? { versionCode: androidVersionCode } : {}),
     ...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE
       ? { googleServicesFile: repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE }
       : {}),
