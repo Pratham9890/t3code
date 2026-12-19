@@ -8,6 +8,9 @@ on:
         required: true
         type: string
         default: '0.1.18-nightly.20261219.6465a'
+  push:
+    branches:
+      - vibe/integrate-6465
 
 permissions:
   contents: read
@@ -18,6 +21,7 @@ concurrency:
 
 env:
   T3CODE_TELEMETRY_CHANNEL: dev
+  VIBE_VERSION: ${{ inputs.version || '0.1.18-nightly.20261219.6465a' }}
 
 jobs:
   build:
@@ -76,7 +80,7 @@ jobs:
             --platform win \
             --target dir \
             --arch x64 \
-            --build-version "${{ inputs.version }}" \
+            --build-version "${{ env.VIBE_VERSION }}" \
             --output-dir release-vibe \
             --verbose
 
@@ -86,7 +90,7 @@ jobs:
           set -euo pipefail
           test -f "release-vibe/win-unpacked/T3 Code Vibe.exe"
           test ! -f "release-vibe/win-unpacked/resources/app-update.yml"
-          zip_name="T3-Code-Vibe-${{ inputs.version }}-win-x64.zip"
+          zip_name="T3-Code-Vibe-${{ env.VIBE_VERSION }}-win-x64.zip"
           (cd release-vibe && zip -qr "../${zip_name}" win-unpacked)
           sha256sum "${zip_name}" > "${zip_name}.sha256"
 
@@ -95,8 +99,8 @@ jobs:
         with:
           name: t3-code-vibe-win-x64
           path: |
-            T3-Code-Vibe-${{ inputs.version }}-win-x64.zip
-            T3-Code-Vibe-${{ inputs.version }}-win-x64.zip.sha256
+            T3-Code-Vibe-${{ env.VIBE_VERSION }}-win-x64.zip
+            T3-Code-Vibe-${{ env.VIBE_VERSION }}-win-x64.zip.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -150,8 +154,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v${{ inputs.version }}"
-          zip_name="T3-Code-Vibe-${{ inputs.version }}-win-x64.zip"
+          tag="v${{ env.VIBE_VERSION }}"
+          zip_name="T3-Code-Vibe-${{ env.VIBE_VERSION }}-win-x64.zip"
           zip_path="release-assets/${zip_name}"
           sha_path="${zip_path}.sha256"
           test -f "$zip_path"
@@ -173,6 +177,6 @@ jobs:
             gh release create "$tag" "$zip_path" "$sha_path" \
               --repo "$GITHUB_REPOSITORY" \
               --prerelease \
-              --title "T3 Code Vibe ${{ inputs.version }} (for Nightly 0.1.18-nightly.20261219.6465)" \
+              --title "T3 Code Vibe ${{ env.VIBE_VERSION }} (for Nightly 0.1.18-nightly.20261219.6465)" \
               --notes-file release-notes.md
           fi
