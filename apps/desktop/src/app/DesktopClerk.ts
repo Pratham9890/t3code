@@ -12,6 +12,7 @@ import * as Scope from "effect/Scope";
 import { msg } from "gt-i18n";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@t3tools/shared/codexAuthHandoff";
+import { DesktopAppStageLabelSchema } from "@t3tools/contracts";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -102,7 +103,7 @@ export const desktopClerkFrontendApiHostname = resolveDesktopClerkFrontendApiHos
 
 const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
   Schema.Struct({
-    stageLabel: Schema.Literals(["Dev", "Beta", "Nightly"]),
+    stageLabel: DesktopAppStageLabelSchema,
     execPath: Schema.String,
   }),
 );
