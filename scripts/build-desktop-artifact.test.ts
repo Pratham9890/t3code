@@ -21,10 +21,13 @@ import {
   BuildCommandFailedError,
   readWorkspaceConfig,
   createBuildConfig,
+  isDesktopPreviewVersion,
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
   pruneOnnxBindings,
   renderMacPasskeyEntitlements,
+  resolveDesktopBuildAppId,
+  resolveDesktopProductName,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
   resolveMacPasskeySigningConfiguration,
@@ -236,6 +239,13 @@ const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture"
 );
 
 it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+  it("uses the Vibe product identity and no update feed for Vibe versions", () => {
+    const version = "0.1.17-nightly.20261219.6451a";
+    assert.equal(resolveDesktopProductName(version), "T3 Code Vibe");
+    assert.equal(resolveDesktopBuildAppId(version), "com.pratham.t3code.vibe");
+    assert.isTrue(isDesktopPreviewVersion(version));
+  });
+
   it.effect(
     "builds web, server and desktop with the resolved version, restores changed manifests and preserves edits to matching ones",
     () =>
