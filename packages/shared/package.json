@@ -290,6 +290,10 @@
       "types": "./src/desktopBootstrapToken.ts",
       "import": "./src/desktopBootstrapToken.ts"
     },
+    "./desktopVariant": {
+      "types": "./src/desktopVariant.ts",
+      "import": "./src/desktopVariant.ts"
+    },
     "./desktopReadinessProof": {
       "types": "./src/desktopReadinessProof.ts",
       "import": "./src/desktopReadinessProof.ts"
