@@ -76,6 +76,8 @@ jobs:
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
         run: |
           set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libsecret-1-dev
           vp run dist:desktop:artifact \
             --platform win \
             --target dir \
