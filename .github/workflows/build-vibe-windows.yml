@@ -1,0 +1,178 @@
+name: Build T3 Code Vibe (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version for the portable Vibe build, artifact names, release tag, and title
+        required: true
+        type: string
+        default: '0.1.18-nightly.20261219.6465a'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t3-code-vibe-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  T3CODE_TELEMETRY_CHANNEL: dev
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        shell: bash
+        env:
+          CHECKOUT_REF: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git -c checkout.workers=0 checkout --detach FETCH_HEAD
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install workspace dependencies
+        run: vp install --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+
+      - name: Enable public T3 Connect configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .env.example
+          cp .env.example .env
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install cargo-xwin
+        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-xwin@0.23.1
+
+      - name: Build Windows resource monitor
+        run: cargo xwin build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Build portable app
+        env:
+          T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
+        run: |
+          set -euo pipefail
+          vp run dist:desktop:artifact \
+            --platform win \
+            --target dir \
+            --arch x64 \
+            --build-version "${{ inputs.version }}" \
+            --output-dir release-vibe \
+            --verbose
+
+      - name: Package portable ZIP and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "release-vibe/win-unpacked/T3 Code Vibe.exe"
+          test ! -f "release-vibe/win-unpacked/resources/app-update.yml"
+          zip_name="T3-Code-Vibe-${{ inputs.version }}-win-x64.zip"
+          (cd release-vibe && zip -qr "../${zip_name}" win-unpacked)
+          sha256sum "${zip_name}" > "${zip_name}.sha256"
+
+      - name: Upload portable build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t3-code-vibe-win-x64
+          path: |
+            T3-Code-Vibe-${{ inputs.version }}-win-x64.zip
+            T3-Code-Vibe-${{ inputs.version }}-win-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  verify:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Download portable build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: t3-code-vibe-win-x64
+          path: smoke
+
+      - name: Smoke test on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem smoke -Filter 'T3-Code-Vibe-*-win-x64.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'portable zip missing' }
+          $expected = ((Get-Content "$($zip.FullName).sha256" -Raw) -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "sha256 mismatch: $actual != $expected" }
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath smoke\app -Force
+          $exe = Get-ChildItem smoke\app -Recurse -Filter 'T3 Code Vibe.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'T3 Code Vibe.exe missing' }
+          if (Test-Path (Join-Path $exe.DirectoryName 'resources\app-update.yml')) {
+            throw 'update feed must not be packaged'
+          }
+          $product = (Get-Item $exe.FullName).VersionInfo.ProductName
+          if ($product -notlike 'T3 Code Vibe*') { throw "wrong product name: $product" }
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList '--version' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "version check exited $($process.ExitCode)" }
+
+  release:
+    needs: [build, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download portable build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: t3-code-vibe-win-x64
+          path: release-assets
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v${{ inputs.version }}"
+          zip_name="T3-Code-Vibe-${{ inputs.version }}-win-x64.zip"
+          zip_path="release-assets/${zip_name}"
+          sha_path="${zip_path}.sha256"
+          test -f "$zip_path"
+          test -f "$sha_path"
+          cat > release-notes.md <<'EOF'
+          Built for T3 Code Nightly 0.1.18-nightly.20261219.6465 from upstream a8462e77ff5899fe2606f53bb0723aa4a5eea732.
+
+          Includes GijsRommers' Mistral Vibe provider.
+
+          This is an unsigned portable Windows x64 build. Extract the ZIP and run T3 Code Vibe.exe.
+
+          Close the official T3 Code Nightly before running this app because the profile and data are shared.
+
+          This build has no auto-update.
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$zip_path" "$sha_path" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$zip_path" "$sha_path" \
+              --repo "$GITHUB_REPOSITORY" \
+              --prerelease \
+              --title "T3 Code Vibe ${{ inputs.version }} (for Nightly 0.1.18-nightly.20261219.6465)" \
+              --notes-file release-notes.md
+          fi
