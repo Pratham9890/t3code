@@ -72,4 +72,19 @@ describe("DesktopEnvironment", () => {
       assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
     }),
   );
+
+  it.effect("uses the Vibe identity while keeping the shared settings paths", () =>
+    Effect.gen(function* () {
+      const environment = yield* makeEnvironment({
+        appVersion: "0.1.17-nightly.20261219.6451a",
+        platform: "win32",
+        isPackaged: true,
+      });
+
+      assert.equal(environment.branding.stageLabel, "Vibe");
+      assert.equal(environment.branding.displayName, "T3 Code Vibe");
+      assert.equal(environment.appUserModelId, "com.pratham.t3code.vibe");
+      assert.equal(environment.stateDir, "/Users/alice/.t3/userdata");
+    }),
+  );
 });
