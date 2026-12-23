@@ -7,7 +7,7 @@ on:
         description: Version for the portable Vibe build, artifact names, release tag, and title
         required: true
         type: string
-        default: '0.1.18-nightly.20261219.6465a'
+        default: '0.1.18-nightly.20261219.6465b'
   push:
     branches:
       - vibe/integrate-6465
@@ -21,7 +21,7 @@ concurrency:
 
 env:
   T3CODE_TELEMETRY_CHANNEL: dev
-  VIBE_VERSION: ${{ inputs.version || '0.1.18-nightly.20261219.6465a' }}
+  VIBE_VERSION: ${{ inputs.version || '0.1.18-nightly.20261219.6465b' }}
 
 jobs:
   build:
@@ -165,7 +165,13 @@ jobs:
           cat > release-notes.md <<'EOF'
           Built for T3 Code Nightly 0.1.18-nightly.20261219.6465 from upstream a8462e77ff5899fe2606f53bb0723aa4a5eea732.
 
-          Includes GijsRommers' Mistral Vibe provider.
+          Includes GijsRommers' Mistral Vibe provider up to 18bcec02d7.
+
+          New since 6465a:
+          - Next-prompt suggestions from Vibe.
+          - The startup check waits long enough for Vibe's full model list.
+          - A restarted session takes over the turn Vibe resumed.
+          - Uses Vibe's browser sign-in.
 
           This is an unsigned portable Windows x64 build. Extract the ZIP and run T3 Code Vibe.exe.
 
@@ -178,6 +184,7 @@ jobs:
           else
             gh release create "$tag" "$zip_path" "$sha_path" \
               --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
               --prerelease \
               --title "T3 Code Vibe ${{ env.VIBE_VERSION }} (for Nightly 0.1.18-nightly.20261219.6465)" \
               --notes-file release-notes.md
