@@ -121,6 +121,10 @@ const ModelWriteResult = Schema.Struct({
   failures: Schema.optional(Schema.Array(Schema.String)),
 });
 
+const SuggestPromptResult = Schema.Struct({
+  text: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
 type ServerRequestHandler = (
   method: string,
   params: unknown,
@@ -183,7 +187,13 @@ export const make = Effect.fn("@t3tools/vibe-app-server/VibeAppServerClient.make
 
     initialize: (input: { clientName: string; clientVersion: string; capabilities?: unknown }) =>
       typed("initialize", InitializeResult, {
-        clientInfo: { name: input.clientName, version: input.clientVersion },
+        // Vibe ignores a browser sign-in for a client with no entrypoint; "programmatic" still
+        // prefers an API key from the environment.
+        clientInfo: {
+          name: input.clientName,
+          version: input.clientVersion,
+          entrypoint: "programmatic",
+        },
         capabilities: input.capabilities,
       }),
     initialized: () => protocol.notify("initialized", {}),
@@ -211,6 +221,8 @@ export const make = Effect.fn("@t3tools/vibe-app-server/VibeAppServerClient.make
     sessionReadyWait: (sessionId: string) => request("session/ready/wait", { sessionId }),
     sessionDelete: (sessionId: string) => request("session/delete", { sessionId }),
     sessionStop: (input: { sessionId: string }) => request("session/stop", input),
+    sessionSuggestPrompt: (input: { sessionId: string }) =>
+      typed("session/suggestPrompt", SuggestPromptResult, input),
     turnStart: (input: {
       sessionId: string;
       message: ReadonlyArray<unknown>;
