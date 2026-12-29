@@ -2235,7 +2235,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   ) {
     const adapter = yield* providerAdapters.get(providerInstanceId).pipe(mapDispatchError(command));
     const { driver } = adapter;
-    if (driver === "opencode" || driver === "antigravity") {
+    if (driver === "opencode" || driver === "antigravity" || driver === "vibe") {
       const capabilities = yield* adapter.getCapabilities().pipe(mapDispatchError(command));
       return capabilities.turns.supportsNativeGoals === true ? driver : undefined;
     }
@@ -7396,6 +7396,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ]);
         }
       }
+    }
+
+    // Only Vibe takes a new mode while a turn runs; the others get it with their next turn.
+    if (
+      command.type === "thread.runtime-mode.set" &&
+      updatedThread.runtimeMode !== thread.runtimeMode &&
+      Option.exists(
+        yield* Effect.option(providerAdapters.get(thread.providerInstanceId)),
+        ({ driver }) => driver === "vibe",
+      )
+    ) {
+      yield* Ref.update(effects, (existing) => [
+        ...existing,
+        {
+          id: `effect:${command.commandId}:provider-session.apply-runtime-mode`,
+          commandId: command.commandId,
+          threadId: command.threadId,
+          request: { type: "provider-session.apply-runtime-mode" },
+        } satisfies PendingOrchestrationEffectV2,
+      ]);
     }
 
     // Queued even while no session is live: it runs after any in-flight turn start publishes one.

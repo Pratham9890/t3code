@@ -71,6 +71,7 @@ export const make = (quiescence: QuiescenceTracker) => {
     respondToRuntimeRequest: [],
     rollbackThread: [],
     applyModelSelection: [],
+    applyRuntimeMode: [],
     applyThreadTitle: [],
     forkThread: [],
     stopSubagent: [],

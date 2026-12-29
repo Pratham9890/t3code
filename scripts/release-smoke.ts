@@ -49,6 +49,8 @@ const workspaceFiles = [
   "packages/provider-copilot/package.json",
   "packages/provider-cursor/package.json",
   "packages/provider-fx/package.json",
+  "packages/provider-vibe/package.json",
+  "packages/vibe-app-server/package.json",
   "packages/provider-kiro/package.json",
   "packages/provider-muse/package.json",
   "packages/provider-opencode/package.json",

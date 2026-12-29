@@ -15,7 +15,7 @@ import { T3_TOOLS_TITLE, alwaysAllowedCount } from "@t3tools/client-runtime/stat
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -1024,31 +1024,39 @@ function AgentMcpServerRows({
   const ownSettings = settings ?? NO_AGENT_SERVER_SETTINGS;
   const configs = ownSettings.mcpServers;
   // The dimmed row and "Turn on" carry the off state; status text would widen the action column.
-  const turnedOff = (name: string) => (
+  const agentSwitch = (name: string, off: boolean) => (
     <EditControl lockedReason={switchLockedReason} disabledReason={editDisabledReason}>
       <Button
         size="sm"
-        variant="outline"
-        aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
+        variant={off ? "outline" : "ghost"}
+        aria-label={
+          off
+            ? gt`Turn ${{ server: name }} back on for agents in T3 Code`
+            : gt`Turn off ${{ server: name }} for agents in T3 Code`
+        }
         disabled={!canSwitch || switchLockedReason !== undefined}
         onClick={() => {
           if (perServerUpdates) {
             void updateSettings({
               environmentId,
-              input: { patch: { setAgentMcpServerOff: { name, off: false } } },
+              input: { patch: { setAgentMcpServerOff: { name, off: !off } } },
             });
             return;
           }
           void writeAgentMcpServerOff(
             environmentId,
             ownSettings.disabledAgentMcpServers,
-            { server: name, off: false },
+            { server: name, off: !off },
             (disabledAgentMcpServers) =>
               updateSettings({ environmentId, input: { patch: { disabledAgentMcpServers } } }),
           );
         }}
       >
-        <T context="lets agents load an MCP server again">Turn on</T>
+        {off ? (
+          <T context="lets agents load an MCP server again">Turn on</T>
+        ) : (
+          <T context="stops agents loading an MCP server">Turn off</T>
+        )}
       </Button>
     </EditControl>
   );
@@ -1106,8 +1114,8 @@ function AgentMcpServerRows({
         title={<T>No MCP servers found</T>}
         description={
           <T>
-            None of Claude, Codex, Grok Build, GitHub Copilot, Kiro, Antigravity or fx names one in
-            its config.
+            None of Claude, Codex, Grok Build, GitHub Copilot, Mistral Vibe, Kiro, Antigravity or fx
+            names one in its config.
           </T>
         }
       />,
@@ -1219,9 +1227,14 @@ function AgentMcpServerRows({
                 </SharedTooltipTrigger>
               </div>
 
-              <div className="col-start-2 row-span-3 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4 @min-[42rem]/tools-table:row-span-1">
+              <div className="col-start-2 row-span-3 row-start-1 flex items-center justify-end gap-1.5 @min-[42rem]/tools-table:col-start-4 @min-[42rem]/tools-table:row-span-1">
+                {!off &&
+                !isT3McpServer(ownSettings, server.name) &&
+                server.sources.some(({ driver }) => driver === "vibe")
+                  ? agentSwitch(server.name, false)
+                  : null}
                 {off ? (
-                  turnedOff(server.name)
+                  agentSwitch(server.name, true)
                 ) : added ? (
                   <SharedTooltipTrigger
                     render={
@@ -1277,7 +1290,7 @@ function AgentMcpServerRows({
               <McpServerTitle name={name} icon={undefined} command={false} dimmed />
             </div>
             <div className="col-start-2 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4">
-              {turnedOff(name)}
+              {agentSwitch(name, true)}
             </div>
           </div>
         ))}

@@ -377,6 +377,26 @@ describe("Spec: Run Execution", () => {
     );
   });
 
+  it.effect("applies a permission change to the Vibe turn that is already running", () => {
+    const vibe = Story.make({
+      name: "run-execution-vibe",
+      defaultModel: { instanceId: ProviderInstanceId.make("vibe"), model: "vibe" },
+      providers: { vibe: { driver: "vibe" } },
+    });
+    const t1 = Thread.ref("runtime-mode-live");
+    return vibe(
+      Story.runningTurn(t1, "long answer"),
+      Story.when(Thread.setRuntimeMode(t1, "approval-required")),
+      Story.call(vibe.providers.vibe.applyRuntimeMode, {
+        threadId: t1,
+        runtimeMode: "approval-required",
+      }),
+      Story.succeed(vibe.providers.vibe.applyRuntimeMode),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.runs(t1, ["completed"]),
+    );
+  });
+
   describe("paragraph streaming", () => {
     const paragraphs = Story.make({
       name: "run-execution-paragraphs",

@@ -126,6 +126,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["Extra arguments for codex app-server.", msg("Extra arguments for codex app-server.")],
   ["Extra arguments for claude.", msg("Extra arguments for claude.")],
   ["From 100,000 to 1,000,000 tokens.", msg("From 100,000 to 1,000,000 tokens.")],
+  ["From 10,000 to 1,000,000 tokens.", msg("From 10,000 to 1,000,000 tokens.")],
   ["For idle threads over 200,000 tokens.", msg("For idle threads over 200,000 tokens.")],
   ["API key and Agent Platform charge per use.", msg("API key and Agent Platform charge per use.")],
   ["Gemini or Vertex AI express key.", msg("Gemini or Vertex AI express key.")],
@@ -136,6 +137,27 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["ID of a sign-in method the agent offers.", msg("ID of a sign-in method the agent offers.")],
   ["Leave empty and T3 Code starts one.", msg("Leave empty and T3 Code starts one.")],
   ["Only if that server asks for one.", msg("Only if that server asks for one.")],
+  ["Use a local model", msg("Use a local model")],
+  [
+    "Point Vibe's local model option at an OpenAI-compatible server such as vLLM, Ollama, LM Studio, or llama.cpp.",
+    msg(
+      "Point Vibe's local model option at an OpenAI-compatible server such as vLLM, Ollama, LM Studio, or llama.cpp.",
+    ),
+  ],
+  ["Local API URL", msg("Local API URL")],
+  [
+    "OpenAI-compatible endpoint. vLLM commonly uses port 8000; Ollama normally uses port 11434.",
+    msg(
+      "OpenAI-compatible endpoint. vLLM commonly uses port 8000; Ollama normally uses port 11434.",
+    ),
+  ],
+  ["Local model ID", msg("Local model ID")],
+  [
+    "Model ID exposed by your server, for example mistralai/Devstral-Small-2-24B-Instruct-2512 or an Ollama model name.",
+    msg(
+      "Model ID exposed by your server, for example mistralai/Devstral-Small-2-24B-Instruct-2512 or an Ollama model name.",
+    ),
+  ],
   ["Extra arguments for pi --mode rpc.", msg("Extra arguments for pi --mode rpc.")],
   ["Needs Kiro Pro or higher.", msg("Needs Kiro Pro or higher.")],
   ["Use API key", msg("Use API key")],
@@ -242,16 +264,21 @@ export function deriveProviderSettingsFields(
       const visibleWhen = formAnnotation.visibleWhen;
       const controller =
         visibleWhen === undefined ? undefined : definition.settingsSchema.fields[visibleWhen.field];
+      const controllerForm = controller && readProviderSettingsFormAnnotation(controller);
       if (
         visibleWhen !== undefined &&
         value !== undefined &&
         !hasConfiguredValue(value, key) &&
         !visibleWhen.values.includes(
-          readSelectValue(
-            value,
-            visibleWhen.field,
-            controller && readProviderSettingsFormAnnotation(controller).options,
-          ),
+          controller && controllerForm?.control === "switch"
+            ? String(
+                readProviderConfigBoolean(
+                  value,
+                  visibleWhen.field,
+                  readFieldBooleanDefault(controller),
+                ),
+              )
+            : readSelectValue(value, visibleWhen.field, controllerForm?.options),
         )
       ) {
         return [];
