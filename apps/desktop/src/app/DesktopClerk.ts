@@ -12,7 +12,7 @@ import * as Scope from "effect/Scope";
 import { msg } from "gt-i18n";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@t3tools/shared/codexAuthHandoff";
-import { DesktopAppStageLabelSchema } from "@t3tools/contracts";
+import { DesktopAppStageLabelSchema } from "@t3tools/contracts/ipc";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
