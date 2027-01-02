@@ -1,3 +1,27 @@
+<table>
+<tr>
+<td>
+
+> ## ⚠️ This is a personal fork — not the official T3 Code
+>
+> **`Pratham9890/t3code`** is my own private-use build of T3 Code. I keep it up to date for my
+> own daily use and make no promises about stability, support, or fitness for anyone else.
+> For the real thing, go to **[pingdotgg/t3code](https://github.com/pingdotgg/t3code)**.
+>
+> **Credits — none of this is my work:**
+>
+> - **[pingdotgg/t3code](https://github.com/pingdotgg/t3code)** — the original T3 Code, MIT licensed. Everything here except the Vibe work and the small build-identity patch is upstream's.
+> - **[GijsRommers/t3code](https://github.com/GijsRommers/t3code)** — the native **Mistral Vibe provider**. His `main` is merged in wholesale; the Vibe support in this fork is his code, not mine.
+> - **[Pratham9890/t3code](https://github.com/Pratham9890/t3code)** — this fork: periodic merges of the two repos above onto the latest upstream Nightly, plus a small layer that gives the portable build its own product name so it can sit beside the official app.
+>
+> Upstream's own README follows below, unmodified apart from this notice.
+
+</td>
+</tr>
+</table>
+
+---
+
 <p align="center">
   <a href="https://t3.codes">
     <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
