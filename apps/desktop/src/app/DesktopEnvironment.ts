@@ -17,6 +17,11 @@ import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import { CLIENT_SETTINGS_FILE_NAME } from "@t3tools/shared/clientSettingsFile";
+import {
+  isVibeDesktopVersion,
+  resolveDesktopAppId,
+  VIBE_DESKTOP_PRODUCT_NAME,
+} from "@t3tools/shared/desktopVariant";
 import type { OtlpProtocol } from "@t3tools/shared/observability";
 
 export interface MakeDesktopEnvironmentInput {
@@ -98,6 +103,9 @@ function resolveDesktopAppStageLabel(input: {
   if (input.isDevelopment) {
     return "Dev";
   }
+  if (isVibeDesktopVersion(input.appVersion)) {
+    return "Vibe";
+  }
 
   return isNightlyDesktopVersion(input.appVersion) ? "Nightly" : "Beta";
 }
@@ -107,6 +115,9 @@ export function resolveDesktopAppBranding(input: {
   readonly appVersion: string;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
+  if (isVibeDesktopVersion(input.appVersion)) {
+    return { baseName: APP_BASE_NAME, stageLabel, displayName: VIBE_DESKTOP_PRODUCT_NAME };
+  }
   return {
     baseName: APP_BASE_NAME,
     stageLabel,
@@ -237,7 +248,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
+      isDevelopment ? "com.t3tools.t3code.dev" : resolveDesktopAppId(input.appVersion),
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,
