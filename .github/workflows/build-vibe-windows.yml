@@ -7,10 +7,10 @@ on:
         description: Version for the portable Vibe build, artifact names, release tag, and title
         required: true
         type: string
-        default: '0.1.19-nightly.20261229.6992a'
+        default: '0.1.19-nightly.20270102.7157a'
   push:
     branches:
-      - vibe/nightly-6992
+      - vibe/nightly-7157
 
 permissions:
   contents: read
@@ -21,7 +21,7 @@ concurrency:
 
 env:
   T3CODE_TELEMETRY_CHANNEL: dev
-  VIBE_VERSION: ${{ inputs.version || '0.1.19-nightly.20261229.6992a' }}
+  VIBE_VERSION: ${{ inputs.version || '0.1.19-nightly.20270102.7157a' }}
 
 jobs:
   build:
@@ -163,11 +163,11 @@ jobs:
           test -f "$zip_path"
           test -f "$sha_path"
           cat > release-notes.md <<'EOF'
-          Built for T3 Code Nightly 0.1.19-nightly.20261229.6992 from upstream 33d3f5594d1658f663cce7adc42fe86ec191a724.
+          Built for T3 Code Nightly 0.1.19-nightly.20270102.7157 from upstream 03895970524b70e5c4ebb07dbcf57450e59ead74.
 
-          Includes GijsRommers' Mistral Vibe provider from GijsRommers/t3code main up to 0b27477423cc7cb4dda0abbab20e0d7597253eec.
+          Includes GijsRommers' Mistral Vibe provider from GijsRommers/t3code main up to a4a701581e1a8055f37af3ca40333f0892dc9aec.
 
-          Upstream jumped from build 6465 to 6992 (586 nightly builds of T3 Code changes), so this release is a large rebase rather than an incremental Vibe update. Gijs's provider has also advanced 447 commits past the last synced upstream point, including his own sync through upstream 0e6bb5f337.
+          Upstream moved from nightly build 6992 to 7157, and Gijs's provider advanced past his last upstream sync point (through 2962e95827), including a fix for Vibe 3.2.10 rejecting keys during compaction.
 
           This is an unsigned portable Windows x64 build. Extract the ZIP and run T3 Code Vibe.exe.
 
@@ -182,6 +182,6 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --prerelease \
-              --title "T3 Code Vibe ${{ env.VIBE_VERSION }} (for Nightly 0.1.19-nightly.20261229.6992)" \
+              --title "T3 Code Vibe ${{ env.VIBE_VERSION }} (for Nightly 0.1.19-nightly.20270102.7157)" \
               --notes-file release-notes.md
           fi
