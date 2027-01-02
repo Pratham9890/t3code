@@ -677,6 +677,7 @@ export interface ProviderAdapterEnsureThreadInput {
   readonly runtimePolicy: ProviderAdapterRuntimePolicy;
   readonly providerSessionId?: ProviderSessionId;
   readonly existingProviderThread?: OrchestrationV2ProviderThread;
+  readonly providerThreadTurns?: ReadonlyArray<OrchestrationV2ProviderTurn>;
   readonly forceNewNativeThread?: boolean;
 }
 
@@ -764,6 +765,7 @@ export interface ProviderAdapterSteerInput {
 export interface ProviderAdapterInterruptInput {
   readonly providerThread: OrchestrationV2ProviderThread;
   readonly providerTurnId: ProviderTurnId;
+  readonly providerTurn?: OrchestrationV2ProviderTurn;
   readonly requestRuntimeRestart?: boolean;
 }
 
@@ -876,8 +878,22 @@ export interface ProviderAdapterMcpCallToolResult {
   readonly _meta?: unknown;
 }
 
+/** The provider's own check refused a tool call an MCP app asked for; the server was not contacted. */
+export class ProviderAdapterMcpToolRefusedError extends Schema.TaggedError<ProviderAdapterMcpToolRefusedError>()(
+  "ProviderAdapterMcpToolRefusedError",
+  { driver: ProviderDriverKind, cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return `${this.driver} does not let this MCP app call that tool.`;
+  }
+}
+
 export interface ProviderAdapterMcpApps {
-  readonly listTools: (input: {
+  /**
+   * Absent when the provider cannot say which tools an app may call. Its `callTool` must then
+   * refuse the others itself, with `ProviderAdapterMcpToolRefusedError`.
+   */
+  readonly listTools?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly server: string;
   }) => Effect.Effect<ReadonlyArray<ProviderAdapterMcpTool>, ProviderAdapterError>;
@@ -886,7 +902,10 @@ export interface ProviderAdapterMcpApps {
     readonly server: string;
     readonly tool: string;
     readonly arguments: Record<string, unknown>;
-  }) => Effect.Effect<ProviderAdapterMcpCallToolResult, ProviderAdapterError>;
+  }) => Effect.Effect<
+    ProviderAdapterMcpCallToolResult,
+    ProviderAdapterError | ProviderAdapterMcpToolRefusedError
+  >;
   readonly readResource: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly server: string;
@@ -1017,6 +1036,7 @@ export interface ProviderAdapterSessionRuntime {
   ) => Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapterError>;
   readonly resumeThread: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
+    readonly providerThreadTurns?: ReadonlyArray<OrchestrationV2ProviderTurn>;
     readonly threadId?: ThreadId;
     readonly modelSelection?: ModelSelection;
     readonly runtimePolicy?: ProviderAdapterRuntimePolicy;

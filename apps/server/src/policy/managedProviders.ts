@@ -27,6 +27,7 @@ import { kiroClient } from "@t3tools/provider-kiro/client";
 import { museClient } from "@t3tools/provider-muse/client";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
 import { piClient } from "@t3tools/provider-pi/client";
+import { vibeClient } from "@t3tools/provider-vibe/client";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 
 interface KnownDriver {
@@ -54,6 +55,7 @@ const PACKAGED_CLIENTS: ReadonlyArray<ProviderClientDefinition> = [
   museClient,
   openCodeClient,
   piClient,
+  vibeClient,
   acpRegistryClient,
 ];
 
@@ -550,11 +552,12 @@ export function makeManagedProviders(
     for (const [instanceId, instance] of Object.entries(next.providerInstances)) {
       const stored = current.providerInstances[instanceId as ProviderInstanceId];
       // Clients echo instances with policy fields laid over them, so compare only whether it runs.
-      // A driver's default instance runs before it is configured.
+      // A driver's default instance runs before it is configured; Vibe's starts disabled.
       const wasEnabled =
         stored !== undefined
           ? stored.driver === instance.driver && resolveProviderInstanceEnabled(stored)
-          : instanceId === defaultInstanceIdForDriver(instance.driver);
+          : instanceId === defaultInstanceIdForDriver(instance.driver) &&
+            instance.driver !== "vibe";
       if (
         !isDriverAllowed(instance.driver) &&
         resolveProviderInstanceEnabled(instance) &&

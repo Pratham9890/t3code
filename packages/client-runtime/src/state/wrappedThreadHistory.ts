@@ -3,7 +3,7 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ServerConfig } from "@t3tools/contracts/server";
-import type { WrappedHistory, WrappedModel } from "@t3tools/contracts/wrapped";
+import type { WrappedHistory } from "@t3tools/contracts/wrapped";
 import {
   COMPARED_FROM,
   EVERYONE,
@@ -13,6 +13,7 @@ import {
 import {
   retiredVendorName,
   WRAPPED_VENDOR_NAMES,
+  sentFamily,
   wrappedFamilyOf,
   wrappedModelName,
 } from "@t3tools/shared/wrappedReport";
@@ -90,8 +91,10 @@ function makeModels(providers: ServerConfig["providers"]) {
   const listedName = (id: string) => names.get(id) ?? names.get(id.replace(EFFORT_SUFFIX, ""));
   // A custom id of the retired provider can hold another lab's name.
   const familyOf = (driver: string, id: string) =>
-    wrappedFamilyOf(driver, listedName(id) === undefined && retiredVendorName(driver) ? "" : id);
-  const models: WrappedModel[] = [];
+    sentFamily(
+      wrappedFamilyOf(driver, listedName(id) === undefined && retiredVendorName(driver) ? "" : id),
+    );
+  const models: Array<WrappedHistory["models"][number]> = [];
   const indexes = new Map<string, number>();
   return {
     models,
@@ -104,7 +107,7 @@ function makeModels(providers: ServerConfig["providers"]) {
       const known = indexes.get(name);
       if (known !== undefined) return known;
       indexes.set(name, models.length);
-      return models.push({ name, family: familyOf(driver, id) }) - 1;
+      return models.push({ name, ...familyOf(driver, id) }) - 1;
     },
   };
 }
@@ -164,10 +167,12 @@ export const readWrappedThreadHistory = Effect.fn("WrappedThreadHistory.read")(f
       if (!CLIENT_MESSAGE_ID.test(run.userMessageId) || !within(at, FROM)) continue;
       const driver = driverOf(run.providerInstanceId);
       const m = indexOf(driver, run.modelSelection.model);
+      const { family: f, ...marker } = familyOf(driver, run.modelSelection.model);
       prompts.push({
         t: thread(id),
         at,
-        f: familyOf(driver, run.modelSelection.model),
+        f,
+        ...marker,
         ...(m === undefined ? {} : { m }),
       });
     }

@@ -254,6 +254,7 @@ const SETTINGS_SEARCH_TERMS = {
     "cursor",
     "opencode",
     "copilot",
+    "mistral vibe",
     msg({ context: "settings search keyword" })`sign in`,
     msg({ context: "settings search keyword" })`login`,
     msg({ context: "settings search keyword" })`auth`,

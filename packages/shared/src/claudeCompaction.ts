@@ -49,7 +49,7 @@ export const COMPACTION_SUGGESTION_MIN_TOKENS = 200_000;
 const CLAUDE_RESUME_COMPACTION_FALLBACK_MS = 70 * 60_000;
 
 /**
- * When a Claude conversation of this size has sat past its prompt cache, so that compacting it
+ * When a Claude or Vibe conversation of this size has sat past its prompt cache, so that compacting it
  * before the next message is worth offering. Null when it never is.
  */
 export function resumeCompactionAvailableAtMs(input: {
@@ -59,7 +59,7 @@ export function resumeCompactionAvailableAtMs(input: {
   readonly promptCacheTtlMs?: number | undefined;
 }): number | null {
   if (
-    input.provider !== "claudeAgent" ||
+    (input.provider !== "claudeAgent" && input.provider !== "vibe") ||
     (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS
   ) {
     return null;

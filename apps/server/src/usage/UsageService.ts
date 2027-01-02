@@ -1186,6 +1186,7 @@ export const make = Effect.gen(function* () {
     "XDG_DATA_HOME",
     "ANTIGRAVITY_DATA_DIR",
     "MUSE_HOME",
+    "VIBE_HOME",
   ]);
 
   const persistedSummarySettings = (settings: ServerSettingsValue) => ({

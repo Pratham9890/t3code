@@ -6575,7 +6575,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
       );
 
       const mcpApps = h.runtime.mcpApps!;
-      const [tool, appOnlyTool] = yield* mcpApps.listTools({
+      const [tool, appOnlyTool] = yield* mcpApps.listTools!({
         providerThread: h.providerThread,
         server: "probe.server",
       });
@@ -6792,7 +6792,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
       });
       const mcpApps = h.runtime.mcpApps!;
       const target = { providerThread: h.providerThread, server };
-      const [listed] = yield* mcpApps.listTools(target);
+      const [listed] = yield* mcpApps.listTools!(target);
       assert.deepEqual(
         listed?.annotations,
         row.readOnly ? { readOnlyHint: true, destructiveHint: false } : { destructiveHint: false },

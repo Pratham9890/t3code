@@ -1,0 +1,156 @@
+name: Vibe3 release
+
+# Builds Vibe3 for every platform into a draft release. Installed apps are
+# offered the version once the draft is published.
+#   gh workflow run vibe3-release.yml -f build=2
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build number: the N in 0.1.18-vibe.N. Must be higher than the last release's."
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: vibe3-release
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    if: github.repository == 'GijsRommers/vibe3'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            runner: ubuntu-24.04
+            script: dist:desktop:linux
+          - name: mac-arm64
+            runner: macos-26
+            script: dist:desktop:dmg:arm64
+          - name: windows-x64
+            runner: windows-2022
+            script: dist:desktop:win:x64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # actions/checkout fails on the orphaned gitlinks in .repos.
+      - name: Checkout
+        run: |
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+
+      - name: Install Linux build packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick patchelf
+
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+
+      # Running agents inside WSL needs the Linux server, which the Linux job uploads.
+      - name: Wait for the WSL server
+        if: runner.os == 'Windows'
+        timeout-minutes: 40
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: until gh run download "$GITHUB_RUN_ID" --name wsl-server --dir wsl-server; do sleep 15; done
+
+      - name: Load the Mac certificate
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.VIBE3_MAC_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.VIBE3_MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/vibe3.keychain-db"
+          password=$(openssl rand -hex 16)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/vibe3.p12"
+          security import "$RUNNER_TEMP/vibe3.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/vibe3.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          # codesign on macOS 26 finds the certificate only through the search list.
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "VIBE3_MAC_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          [[ "$BUILD" =~ ^[1-9][0-9]*$ ]] || { echo "::error::The build number must be a whole number."; exit 1; }
+          export T3CODE_DESKTOP_VERSION="$(jq -r .version apps/desktop/package.json)-vibe.$BUILD"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export T3CODE_DESKTOP_WSL_RUNTIME="$(cygpath -w "$PWD/wsl-server/t3-$T3CODE_DESKTOP_VERSION-linux-x64.tar.gz")"
+          fi
+          cp .env.example .env
+          node scripts/vibe3/brand.mjs
+          vp run ${{ matrix.script }}
+
+      - name: Build the WSL server
+        if: runner.os == 'Linux'
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          version=$(jq -r .version apps/server/package.json)
+          monitor="$RUNNER_TEMP/resource-monitor"
+          mkdir -p "$monitor/linux-x64"
+          cp native/resource-monitor/target/x86_64-unknown-linux-gnu/release/t3-resource-monitor "$monitor/linux-x64/"
+          node apps/server/scripts/cli.ts build-exe
+          node scripts/build-cli-archive.ts --platform linux --arch x64 --version "$version-vibe.$BUILD" \
+            --resource-monitor-dir "$monitor" --output-dir wsl-server
+          node scripts/smoke-cli-archive.ts --archive wsl-server/* --expect-version "$version"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: wsl-server
+          path: wsl-server/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vibe3-${{ matrix.name }}
+          path: |
+            release/*.AppImage
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.blockmap
+            release/latest*.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Draft release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Create the draft
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern 'vibe3-*' --dir artifacts
+          version=$(sed -n 's/^version: //p' artifacts/vibe3-linux-x64/latest-linux.yml)
+          gh release create "v$version" artifacts/*/* --draft --target "$GITHUB_SHA" --title "Vibe3 $version" --notes ""

@@ -331,7 +331,7 @@ export function SourceControlWritingSettingsSection() {
             serverScoped
             settingKeys={["reviewGuideModelSelection"]}
             {...setting("review-guide-model")}
-            description={gt`Must be a coding agent: it reads the pull request over many steps. Off uses the writer model, or Codex, Claude or Grok Build if that model is a text generator.`}
+            description={gt`Must be a coding agent: it reads the pull request over many steps. Off uses the writer model, or Codex, Claude, Grok Build or Vibe if that model is a text generator.`}
             control={
               !hasServerTargets ? (
                 <span className="text-sm text-muted-foreground">

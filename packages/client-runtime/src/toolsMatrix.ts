@@ -740,8 +740,8 @@ const agentLock = (environment: ToolsEnvironment, projectSelected: boolean): Too
   managedLock(environment, "disabledAgentMcpServers");
 
 /**
- * Whether T3 can keep agents from loading their own copy. Only Claude, Codex and Copilot sessions
- * apply the switch, and Codex splits config keys on every dot, so it can't name a server with one.
+ * Whether T3 can keep agents from loading their own copy. Only Claude, Codex, Copilot and Vibe
+ * sessions apply the switch, and Codex splits config keys on every dot, so it can't name a server with one.
  */
 const canTurnCopyOff = ({ settings }: ToolsEnvironment, copy: AgentMcpServer) =>
   settings !== null &&
@@ -750,6 +750,7 @@ const canTurnCopyOff = ({ settings }: ToolsEnvironment, copy: AgentMcpServer) =>
     ({ driver }) =>
       driver === "claudeAgent" ||
       driver === "githubCopilot" ||
+      driver === "vibe" ||
       (driver === "codex" && !copy.name.includes(".")),
   );
 
@@ -1331,7 +1332,7 @@ export const toolAgentsCopy = (row: ToolRow, projectSelected: boolean): Readonly
   )
     ? [
         msg(
-          "Turning it off for an environment stops Claude, Codex and GitHub Copilot from loading it there. Other agents still do.",
+          "Turning it off for an environment stops Claude, Codex, GitHub Copilot and Mistral Vibe from loading it there. Other agents still do.",
         ),
       ]
     : []),

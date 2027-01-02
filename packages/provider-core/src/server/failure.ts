@@ -191,6 +191,11 @@ function curatedCauseMessages(cause: unknown): {
         case "CursorSandboxUnavailableError":
         case "CursorSignInRejectedError":
         case "CopilotSdkError":
+        case "VibeModelUnavailableError":
+        case "VibeModeUnavailableError":
+        case "VibeSignInRequiredError":
+        case "VibeFullAccessUnavailableError":
+        case "VibeRequestUnconfirmedError":
         case "CodexGoalObjectiveTooLongError":
         case "CodexAppServerUnresponsiveError":
         case "CodexAppServerRetiredError":

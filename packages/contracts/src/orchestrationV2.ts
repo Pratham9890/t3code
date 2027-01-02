@@ -1357,10 +1357,15 @@ const NATIVE_SUBAGENT_STOP_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent"
 
 /** Whether the agent that started this subagent can stop it alone, leaving its own turn running. */
 export const canStopNativeSubagent = (
-  subagent: Pick<OrchestrationV2Subagent, "origin" | "driver" | "runId" | "nativeTaskRef">,
+  subagent: Pick<
+    OrchestrationV2Subagent,
+    "origin" | "driver" | "runId" | "nativeTaskRef" | "childThreadId"
+  >,
 ) =>
   subagent.origin === "provider_native" &&
-  NATIVE_SUBAGENT_STOP_DRIVERS.has(subagent.driver) &&
+  (NATIVE_SUBAGENT_STOP_DRIVERS.has(subagent.driver) ||
+    // Servers that could not stop Vibe subagents did not link a thread to them either.
+    (subagent.driver === "vibe" && subagent.childThreadId !== null)) &&
   subagent.runId !== null &&
   subagent.nativeTaskRef?.strength === "strong" &&
   subagent.nativeTaskRef.nativeId !== null;
